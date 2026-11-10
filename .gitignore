@@ -1,0 +1,12 @@
+target/
+.idea/
+*.iml
+*.class
+errors.log
+furniture.xml
+furniture.json
+furniture.zip
+encrypted.txt
+md5.txt
+test_furniture.txt
+test_furniture.xml
