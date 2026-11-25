@@ -15,8 +15,8 @@ public class XmlHandlerTest {
         List<FurnitureSet> list = Arrays.asList(
                 new FurnitureSet(1, "A", "B", "C", 10.0, new Date())
         );
-        XmlHandler.writeToXml(file, list);
-        List<FurnitureSet> read = XmlHandler.readFromXml(file);
+        XmlHandler.writeToXmlDOM(file, list);
+        List<FurnitureSet> read = XmlHandler.readFromXmlDOM(file);
         assertEquals(1, read.size());
         assertEquals("A", read.get(0).getName());
     }

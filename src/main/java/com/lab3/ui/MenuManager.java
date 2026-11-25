@@ -1,8 +1,10 @@
 package com.lab3.ui;
 
+import com.lab3.builder.*;
 import com.lab3.model.FurnitureSet;
 import com.lab3.repository.AbstractRepository;
 import com.lab3.service.*;
+import com.lab3.singleton.FileSingleton;
 
 import java.io.*;
 import java.text.SimpleDateFormat;
@@ -11,8 +13,11 @@ import java.util.*;
 public class MenuManager {
     private Scanner scanner = new Scanner(System.in);
     private SimpleDateFormat dateFormat = new SimpleDateFormat("dd-MM-yyyy");
+    private FileSingleton db;
 
-    public void start(AbstractRepository<FurnitureSet> listRepo, AbstractRepository<FurnitureSet> mapRepo) {
+    public void start(AbstractRepository<FurnitureSet> listRepo, AbstractRepository<FurnitureSet> mapRepo, FileSingleton db) {
+        this.db = db;
+
         while (true) {
             System.out.println("\nМЕНЮ:");
             System.out.println("1. Вывести List");
@@ -34,6 +39,7 @@ public class MenuManager {
             System.out.println("17. Загрузить из TXT");
             System.out.println("18. Сохранить в TXT");
             System.out.println("19. MD5-хеширование пароля");
+            System.out.println("20. Создать гарнитур через Builder");
             System.out.println("0. Выход");
             System.out.print("Выбор: ");
 
@@ -57,16 +63,33 @@ public class MenuManager {
                 case "16": Archiver.zipFile("furniture.txt", "furniture.zip"); break;
                 case "17": loadFromTxt(listRepo, mapRepo); break;
                 case "18":
-                    FileHandler.writeToFile("furniture.txt", listRepo.getAll());
-                    System.out.println("Данные сохранены в TXT.");
+                    db.getAll().clear();
+                    db.getAll().addAll(listRepo.getAll());
+                    db.save();
+                    System.out.println("Данные сохранены в TXT через Singleton.");
                     break;
                 case "19": md5Hash(); break;
+                case "20": createWithBuilder(listRepo, mapRepo); break;
                 case "0":
                     System.out.println("Выход.");
                     return;
                 default: System.out.println("Неверный ввод.");
             }
         }
+    }
+
+    private String chooseFromSet(Set<String> options, String prompt) {
+        List<String> list = new ArrayList<>(options);
+        System.out.println(prompt);
+        for (int i = 0; i < list.size(); i++) {
+            System.out.println((i + 1) + ". " + list.get(i));
+        }
+        System.out.print("Выбор: ");
+        int choice = Integer.parseInt(scanner.nextLine());
+        if (choice < 1 || choice > list.size()) {
+            return list.get(0);
+        }
+        return list.get(choice - 1);
     }
 
     private void md5Hash() {
@@ -82,8 +105,46 @@ public class MenuManager {
         }
     }
 
+    private void createWithBuilder(AbstractRepository<FurnitureSet> listRepo, AbstractRepository<FurnitureSet> mapRepo) {
+        System.out.println("Тип гарнитура:");
+        System.out.println("1. Кухня");
+        System.out.println("2. Спальня");
+        System.out.println("3. Гостиная");
+        System.out.print("Выбор: ");
+        String type = scanner.nextLine();
+
+        System.out.print("Название: ");
+        String name = scanner.nextLine();
+
+        String material = chooseFromSet(db.getMaterials(), "Выберите материал:");
+
+        System.out.print("Цена: ");
+        double price = Double.parseDouble(scanner.nextLine());
+
+        FurnitureSetBuilder builder;
+        switch (type) {
+            case "1": builder = new KitchenBuilder(name, material, price); break;
+            case "2": builder = new BedroomBuilder(name, material, price); break;
+            case "3": builder = new LivingRoomBuilder(name, material, price); break;
+            default:
+                System.out.println("Неверный тип.");
+                return;
+        }
+
+        FactoryDirector director = new FactoryDirector();
+        FurnitureSet item = director.build(builder);
+
+        System.out.print("Введите ID для нового гарнитура: ");
+        int id = Integer.parseInt(scanner.nextLine());
+        item.setId(id);
+
+        listRepo.add(item);
+        mapRepo.add(item);
+        System.out.println("Создано через Builder: " + item);
+    }
+
     private void loadFromTxt(AbstractRepository<FurnitureSet> listRepo, AbstractRepository<FurnitureSet> mapRepo) {
-        List<FurnitureSet> loaded = FileHandler.readFromFile("furniture.txt");
+        List<FurnitureSet> loaded = db.getAll();
         if (loaded.isEmpty()) {
             System.out.println("Файл пуст или не найден.");
             return;
@@ -143,8 +204,8 @@ public class MenuManager {
         try {
             System.out.print("ID: "); int id = Integer.parseInt(scanner.nextLine());
             System.out.print("Название: "); String name = scanner.nextLine();
-            System.out.print("Тип: "); String type = scanner.nextLine();
-            System.out.print("Материал: "); String material = scanner.nextLine();
+            String type = chooseFromSet(db.getTypes(), "Выберите тип:");
+            String material = chooseFromSet(db.getMaterials(), "Выберите материал:");
             System.out.print("Цена: "); double price = Double.parseDouble(scanner.nextLine());
             System.out.print("Дата (дд-мм-гггг): "); Date date = dateFormat.parse(scanner.nextLine());
             FurnitureSet item = new FurnitureSet(id, name, type, material, price, date);
